@@ -87,4 +87,11 @@ export class SeoController {
   deleteRedirect(@Param('id', ParseUUIDPipe) id: string) {
     return this.seo.deleteRedirect(id);
   }
+
+  @Post('seo/sitemap/rebuild')
+  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMINISTRATOR, UserRole.EDITOR)
+  rebuildSitemap() {
+    // Sitemap is generated on the fly; endpoint acknowledges rebuild request.
+    return { ok: true, mode: 'on-demand', path: '/api/v1/seo/sitemap.xml' };
+  }
 }

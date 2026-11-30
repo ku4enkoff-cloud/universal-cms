@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cms.local/schemas/blocks/hero.schema.json",
+  "title": "hero",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["heading"],
+  "properties": {
+    "heading": { "type": "string", "maxLength": 200 },
+    "subheading": { "type": "string", "maxLength": 500 },
+    "ctaLabel": { "type": "string", "maxLength": 80 },
+    "ctaHref": { "type": "string", "maxLength": 500 },
+    "secondaryCtaLabel": { "type": "string", "maxLength": 80 },
+    "secondaryCtaHref": { "type": "string", "maxLength": 500 },
+    "backgroundImageId": { "type": ["string", "null"], "format": "uuid" },
+    "backgroundVideoUrl": { "type": "string", "format": "uri" },
+    "align": { "type": "string", "enum": ["left", "center", "right"], "default": "center" },
+    "theme": { "type": "string", "enum": ["light", "dark", "auto"], "default": "auto" },
+    "anchor": { "type": "string", "maxLength": 64 }
+  }
+}

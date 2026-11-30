@@ -24,3 +24,5 @@ export {
 export { BLOCK_TYPES, isKnownBlockType } from './registry';
 export type { BlockType } from './registry';
 export type { ValidatedBlockData } from './blocks';
+export { contentTypeFieldDictionaries } from './content-types';
+export type { ContentTypeKey } from './content-types';

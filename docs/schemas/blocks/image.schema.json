@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cms.local/schemas/blocks/image.schema.json",
+  "title": "image",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["imageId"],
+  "properties": {
+    "imageId": { "type": "string", "format": "uuid" },
+    "alt": { "type": "string", "maxLength": 200 },
+    "caption": { "type": "string", "maxLength": 300 },
+    "linkHref": { "type": "string", "maxLength": 500 },
+    "aspectRatio": { "type": "string", "maxLength": 16 },
+    "size": { "type": "string", "enum": ["sm", "md", "lg", "full"], "default": "full" },
+    "anchor": { "type": "string", "maxLength": 64 }
+  }
+}

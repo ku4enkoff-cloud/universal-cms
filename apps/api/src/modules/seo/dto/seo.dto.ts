@@ -37,7 +37,14 @@ export class UpsertSeoDto {
   @IsBoolean()
   noindex?: boolean;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({
+    description: 'Extra SEO payload (verification, robotsTxt, JSON-LD, etc.)',
+    example: {
+      googleSiteVerification: '…',
+      yandexVerification: '…',
+      robotsTxt: 'User-agent: *\nAllow: /',
+    },
+  })
   @IsOptional()
   @IsObject()
   extra?: Record<string, unknown>;

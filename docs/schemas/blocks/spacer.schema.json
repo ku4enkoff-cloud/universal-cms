@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cms.local/schemas/blocks/spacer.schema.json",
+  "title": "spacer",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "size": { "type": "string", "enum": ["sm", "md", "lg"], "default": "md" },
+    "anchor": { "type": "string", "maxLength": 64 }
+  }
+}

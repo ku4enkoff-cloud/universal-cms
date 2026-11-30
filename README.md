@@ -1,12 +1,14 @@
 # Universal CMS
 
-Monorepo for a template-agnostic CMS Core (NestJS + Prisma + PostgreSQL) and a React admin.
+Monorepo for a template-agnostic CMS Core (NestJS + Prisma + PostgreSQL), React admin, Template Adapter, and demo site.
 
 ## Stack
 
-- **API:** NestJS, Prisma, PostgreSQL, JWT + RBAC, Swagger
-- **Schemas:** shared Zod block validators (`packages/schemas`)
-- **Admin:** Vite + React + Tailwind + shadcn-style UI, RHF, TanStack Query, dnd-kit
+- **API:** NestJS, Prisma, PostgreSQL, JWT + RBAC, Swagger/OpenAPI
+- **Schemas:** Zod block + CPT field dictionaries (`packages/schemas`)
+- **Admin:** Vite + React + Tailwind + shadcn-style UI, TanStack Query, dnd-kit
+- **Adapter:** `@universal-cms/adapter` typed public client
+- **Demo:** `apps/web-demo` Vite site consuming only the Adapter
 
 ## Quick start
 
@@ -16,8 +18,6 @@ Monorepo for a template-agnostic CMS Core (NestJS + Prisma + PostgreSQL) and a R
 docker compose up -d postgres
 ```
 
-Default connection (also in `.env.example`):
-
 ```
 postgresql://cms:cms@localhost:5432/universal_cms
 ```
@@ -26,109 +26,88 @@ postgresql://cms:cms@localhost:5432/universal_cms
 
 ```bash
 pnpm install
-cp .env.example apps/api/.env   # edit secrets if needed
+cp .env.example apps/api/.env
 pnpm db:generate
-pnpm --filter @universal-cms/api exec prisma migrate dev --name init
+pnpm --filter @universal-cms/api exec prisma migrate deploy
 pnpm db:seed
 ```
 
-### 3. Run API + Admin
+### 3. Run
 
 ```bash
-pnpm dev:api
-# in another terminal:
-pnpm --filter @universal-cms/admin dev
-# or:
-pnpm dev:admin
+pnpm dev:api          # :3000
+pnpm dev:admin        # :5173
+pnpm dev:web-demo     # :5174
 ```
 
-- API base: `http://localhost:3000/api/v1`
-- Swagger UI: `http://localhost:3000/api/v1/docs`
-- OpenAPI JSON: `http://localhost:3000/api/v1/openapi.json`
-- Admin UI: `http://localhost:5173` (proxies `/api` and `/uploads` to the API)
+| Surface | URL |
+|---------|-----|
+| API | http://localhost:3000/api/v1 |
+| Swagger | http://localhost:3000/api/v1/docs |
+| OpenAPI JSON | http://localhost:3000/api/v1/openapi.json |
+| Admin | http://localhost:5173 |
+| Demo site | http://localhost:5174 |
+| robots.txt | http://localhost:3000/api/v1/seo/robots.txt |
+| sitemap.xml | http://localhost:3000/api/v1/seo/sitemap.xml |
 
 ### Seed login
 
-| Field    | Value             |
-|----------|-------------------|
-| Email    | `admin@example.com` |
-| Password | `ChangeMe123!`    |
-| Role     | Super Admin       |
-
-Override via `SEED_ADMIN_*` env vars before `pnpm db:seed`.
+| Field | Value |
+|-------|-------|
+| Email | `admin@example.com` |
+| Password | `ChangeMe123!` |
 
 ## Workspace layout
 
 ```
-apps/api          NestJS CMS Core
-apps/admin        React admin (Stage 3)
-packages/schemas  Zod block schemas + registry
+apps/api              NestJS CMS Core
+apps/admin            React admin
+apps/web-demo         Template demo (Adapter only)
+packages/schemas      Block + CPT Zod schemas
+packages/adapter      Public API client + block mappers
+docs/                 Architecture, API outline, JSON schemas
+AI_INTEGRATION.md     Agent-safe API guide
+scripts/smoke.sh      Curl smoke test
 docker-compose.yml
 ```
 
-### Admin features
+## Smoke test
 
-- Login + JWT session (localStorage) with refresh
-- RBAC-aware nav (Users hidden for Content Manager / Editor)
-- Dashboard stats, Pages editor with SEO + block DnD, CPT entries
-- Menus DnD, Media upload/library, Forms + submissions, SEO/redirects, Settings
-
-## Auth & roles
-
-| Role             | Notes |
-|------------------|-------|
-| SUPER_ADMIN      | Full access incl. users |
-| ADMINISTRATOR    | Content + settings; users except Super Admin |
-| EDITOR           | Pages/CPT/blocks; publish |
-| CONTENT_MANAGER  | Create/edit content; no publish / users / settings writes |
-
-Admin routes require `Authorization: Bearer <accessToken>`.
-
-Login:
+With API running:
 
 ```bash
-curl -s http://localhost:3000/api/v1/admin/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"admin@example.com","password":"ChangeMe123!"}'
+./scripts/smoke.sh
+# or: pnpm smoke
 ```
 
-## Useful admin endpoints
+Covers: login → create page → blocks → publish → public GET → form submit → robots/sitemap/OpenAPI.
 
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/admin/auth/login` | JWT login |
-| GET | `/admin/me` | Current user |
-| CRUD | `/admin/users` | User management |
-| CRUD | `/admin/pages` | Pages (+ publish / schedule / duplicate) |
-| PUT | `/admin/pages/:id/blocks` | Replace ordered blocks |
-| CRUD | `/admin/blocks` | Single-block ops |
-| CRUD | `/admin/content-types` | CPT definitions |
-| CRUD | `/admin/content-types/:key/entries` | CPT entries |
-| GET/PUT | `/admin/settings` | Site settings |
+## Template Adapter
 
-## Public endpoints
+See `docs/TEMPLATE_ADAPTER.md` and `packages/adapter/README.md`.
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/pages` | Published pages |
-| GET | `/pages/*path` | Page by path + blocks + SEO |
-| GET | `/content/:type` | Published CPT list |
-| GET | `/content/:type/:slug` | Published entry |
-| GET | `/menus/:location` | Menu tree |
-| GET | `/settings` | Public settings |
-| GET | `/preview/pages/*path?previewToken=` | Draft preview |
+```ts
+import { createCmsAdapter, sortBlocks } from '@universal-cms/adapter';
+const cms = createCmsAdapter({ baseUrl: 'http://localhost:3000/api/v1' });
+const page = await cms.getPage('/services');
+```
 
 ## Scripts
 
 | Script | Description |
 |--------|-------------|
-| `pnpm dev:api` | Nest watch mode |
-| `pnpm dev:admin` | Vite admin on :5173 |
-| `pnpm db:up` | Start Postgres via Compose |
-| `pnpm db:migrate` | `prisma migrate deploy` |
-| `pnpm db:seed` | Seed Super Admin + defaults |
-| `pnpm build` | Build all packages |
+| `pnpm dev:api` | Nest watch |
+| `pnpm dev:admin` | Admin Vite |
+| `pnpm dev:web-demo` | Demo site |
+| `pnpm smoke` | API curl smoke |
+| `pnpm db:up` / `db:migrate` / `db:seed` | Database |
+| `pnpm build` | Build all packages/apps |
 
-## Stage scope
+## Stages
 
-**Stages 2–3:** CMS Core API + Admin UI. Out of scope: Template Adapter demo, advanced media WebP/thumbs queue.
+- **2** Core API + Prisma + auth + pages/blocks
+- **3** Admin UI
+- **4** SEO (robots, sitemap, redirects, OG, verification)
+- **5** API polish + OpenAPI + `AI_INTEGRATION.md`
+- **6** Template Adapter + web-demo
+- **7** light smoke script (this repo); full E2E later

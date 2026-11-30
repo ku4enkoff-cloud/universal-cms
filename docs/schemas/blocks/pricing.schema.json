@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cms.local/schemas/blocks/pricing.schema.json",
+  "title": "pricing",
+  "description": "Presentational pricing only — no cart/checkout.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items"],
+  "properties": {
+    "heading": { "type": "string", "maxLength": 200 },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "price"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 80 },
+          "price": { "type": "string", "maxLength": 64 },
+          "period": { "type": "string", "maxLength": 32 },
+          "features": {
+            "type": "array",
+            "items": { "type": "string", "maxLength": 200 }
+          },
+          "ctaLabel": { "type": "string", "maxLength": 80 },
+          "ctaHref": { "type": "string", "maxLength": 500 },
+          "highlighted": { "type": "boolean", "default": false }
+        }
+      }
+    },
+    "anchor": { "type": "string", "maxLength": 64 }
+  }
+}
