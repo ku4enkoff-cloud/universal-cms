@@ -1,13 +1,17 @@
 import {
+  BadRequestException,
+  Body,
   Controller,
   Get,
   NotFoundException,
   Param,
+  Post,
   Query,
   Req,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { BlockEntityType, PublishStatus } from '@prisma/client';
+import { BlockEntityType, Prisma, PublishStatus } from '@prisma/client';
+import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
 import { Public } from '../../common/decorators/public.decorator';
 import { buildPaginated, parseSort } from '../../common/dto/pagination.dto';
@@ -265,5 +269,62 @@ export class PublicController {
       throw new NotFoundException('Invalid or missing preview token');
     }
     return this.pageDto(page.id);
+  }
+
+  @Get('forms/:slug')
+  async getForm(@Param('slug') slug: string) {
+    const form = await this.prisma.form.findUnique({
+      where: { slug },
+      include: { fields: { orderBy: { sortOrder: 'asc' } } },
+    });
+    if (!form || !form.isActive) throw new NotFoundException('Form not found');
+    return {
+      id: form.id,
+      slug: form.slug,
+      name: form.name,
+      successMessage: form.successMessage,
+      fields: form.fields.map((f) => ({
+        key: f.key,
+        label: f.label,
+        fieldType: f.fieldType,
+        options: f.options,
+        validation: f.validation,
+        sortOrder: f.sortOrder,
+        isRequired: f.isRequired,
+      })),
+    };
+  }
+
+  @Post('forms/:slug/submit')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async submitForm(
+    @Param('slug') slug: string,
+    @Body() body: Record<string, unknown>,
+    @Req() req: Request,
+  ) {
+    const form = await this.prisma.form.findUnique({
+      where: { slug },
+      include: { fields: true },
+    });
+    if (!form || !form.isActive) throw new NotFoundException('Form not found');
+    if (!body || typeof body !== 'object') {
+      throw new BadRequestException('Invalid payload');
+    }
+    const submission = await this.prisma.formSubmission.create({
+      data: {
+        formId: form.id,
+        payload: body as Prisma.InputJsonValue,
+        meta: {
+          ip: req.ip,
+          ua: req.headers['user-agent'] ?? null,
+        },
+        status: 'new',
+      },
+    });
+    return {
+      ok: true,
+      id: submission.id,
+      successMessage: form.successMessage ?? 'Thank you',
+    };
   }
 }

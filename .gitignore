@@ -10,6 +10,7 @@ build
 .env.*.local
 coverage
 uploads
+apps/api/uploads
 *.tsbuildinfo
 .prisma
 apps/api/prisma/migrations/**/migration_lock.toml.bak

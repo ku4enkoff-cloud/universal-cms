@@ -1,12 +1,12 @@
 # Universal CMS
 
-Monorepo for a template-agnostic CMS Core (NestJS + Prisma + PostgreSQL) and a React admin shell.
+Monorepo for a template-agnostic CMS Core (NestJS + Prisma + PostgreSQL) and a React admin.
 
 ## Stack
 
 - **API:** NestJS, Prisma, PostgreSQL, JWT + RBAC, Swagger
 - **Schemas:** shared Zod block validators (`packages/schemas`)
-- **Admin:** Vite + React shell (Stage 3 UI comes later)
+- **Admin:** Vite + React + Tailwind + shadcn-style UI, RHF, TanStack Query, dnd-kit
 
 ## Quick start
 
@@ -32,15 +32,20 @@ pnpm --filter @universal-cms/api exec prisma migrate dev --name init
 pnpm db:seed
 ```
 
-### 3. Run API
+### 3. Run API + Admin
 
 ```bash
 pnpm dev:api
+# in another terminal:
+pnpm --filter @universal-cms/admin dev
+# or:
+pnpm dev:admin
 ```
 
 - API base: `http://localhost:3000/api/v1`
 - Swagger UI: `http://localhost:3000/api/v1/docs`
 - OpenAPI JSON: `http://localhost:3000/api/v1/openapi.json`
+- Admin UI: `http://localhost:5173` (proxies `/api` and `/uploads` to the API)
 
 ### Seed login
 
@@ -56,10 +61,17 @@ Override via `SEED_ADMIN_*` env vars before `pnpm db:seed`.
 
 ```
 apps/api          NestJS CMS Core
-apps/admin        React admin shell (placeholder)
+apps/admin        React admin (Stage 3)
 packages/schemas  Zod block schemas + registry
 docker-compose.yml
 ```
+
+### Admin features
+
+- Login + JWT session (localStorage) with refresh
+- RBAC-aware nav (Users hidden for Content Manager / Editor)
+- Dashboard stats, Pages editor with SEO + block DnD, CPT entries
+- Menus DnD, Media upload/library, Forms + submissions, SEO/redirects, Settings
 
 ## Auth & roles
 
@@ -111,6 +123,7 @@ curl -s http://localhost:3000/api/v1/admin/auth/login \
 | Script | Description |
 |--------|-------------|
 | `pnpm dev:api` | Nest watch mode |
+| `pnpm dev:admin` | Vite admin on :5173 |
 | `pnpm db:up` | Start Postgres via Compose |
 | `pnpm db:migrate` | `prisma migrate deploy` |
 | `pnpm db:seed` | Seed Super Admin + defaults |
@@ -118,4 +131,4 @@ curl -s http://localhost:3000/api/v1/admin/auth/login \
 
 ## Stage scope
 
-This repo slice is **Stage 2 — CMS Core**. Out of scope here: polished admin UI, media pipeline, forms UI, Template Adapter.
+**Stages 2–3:** CMS Core API + Admin UI. Out of scope: Template Adapter demo, advanced media WebP/thumbs queue.
