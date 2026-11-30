@@ -1,0 +1,339 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMINISTRATOR
+  EDITOR
+  CONTENT_MANAGER
+}
+
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+  SCHEDULED
+  ARCHIVED
+}
+
+enum BlockEntityType {
+  PAGE
+  ENTRY
+}
+
+enum MenuItemType {
+  PAGE
+  ENTRY
+  CUSTOM
+  EXTERNAL
+}
+
+enum RedirectType {
+  PERMANENT
+  TEMPORARY
+}
+
+enum MediaStatus {
+  PROCESSING
+  READY
+  FAILED
+  DELETED
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  role         UserRole
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  createdPages Page[]     @relation("PageCreatedBy")
+  updatedPages Page[]     @relation("PageUpdatedBy")
+  revisions    Revision[]
+  auditLogs    AuditLog[]
+  mediaAssets  MediaAsset[]
+  refreshTokens RefreshToken[]
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Page {
+  id          String        @id @default(uuid())
+  parentId    String?
+  parent      Page?         @relation("PageTree", fields: [parentId], references: [id])
+  children    Page[]        @relation("PageTree")
+  title       String
+  slug        String
+  path        String        @unique
+  status      PublishStatus @default(DRAFT)
+  publishedAt DateTime?
+  scheduledAt DateTime?
+  templateKey String?
+  sortOrder   Int           @default(0)
+  createdById String?
+  updatedById String?
+  createdBy   User?         @relation("PageCreatedBy", fields: [createdById], references: [id])
+  updatedBy   User?         @relation("PageUpdatedBy", fields: [updatedById], references: [id])
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  menuItems MenuItem[]
+
+  @@index([parentId])
+  @@index([status])
+  @@index([scheduledAt])
+  @@index([deletedAt])
+}
+
+model Block {
+  id         String          @id @default(uuid())
+  entityType BlockEntityType
+  entityId   String
+  type       String
+  data       Json
+  sortOrder  Int             @default(0)
+  isVisible  Boolean         @default(true)
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([entityType, entityId, sortOrder])
+}
+
+model ContentType {
+  id             String   @id @default(uuid())
+  key            String   @unique
+  name           String
+  description    String?
+  fieldsSchema   Json
+  hasBlocks      Boolean  @default(true)
+  hasSeo         Boolean  @default(true)
+  isHierarchical Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  entries ContentEntry[]
+}
+
+model ContentEntry {
+  id            String        @id @default(uuid())
+  contentTypeId String
+  contentType   ContentType   @relation(fields: [contentTypeId], references: [id], onDelete: Cascade)
+  parentId      String?
+  parent        ContentEntry? @relation("EntryTree", fields: [parentId], references: [id])
+  children      ContentEntry[] @relation("EntryTree")
+  title         String
+  slug          String
+  status        PublishStatus @default(DRAFT)
+  publishedAt   DateTime?
+  scheduledAt   DateTime?
+  data          Json          @default("{}")
+  sortOrder     Int           @default(0)
+  deletedAt     DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  menuItems MenuItem[]
+
+  @@unique([contentTypeId, slug])
+  @@index([contentTypeId, status])
+  @@index([deletedAt])
+}
+
+model Menu {
+  id        String     @id @default(uuid())
+  key       String     @unique
+  name      String
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  items     MenuItem[]
+}
+
+model MenuItem {
+  id        String       @id @default(uuid())
+  menuId    String
+  menu      Menu         @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    MenuItem?    @relation("MenuItemTree", fields: [parentId], references: [id])
+  children  MenuItem[]   @relation("MenuItemTree")
+  label     String
+  type      MenuItemType
+  pageId    String?
+  page      Page?        @relation(fields: [pageId], references: [id], onDelete: SetNull)
+  entryId   String?
+  entry     ContentEntry? @relation(fields: [entryId], references: [id], onDelete: SetNull)
+  url       String?
+  target    String?
+  sortOrder Int          @default(0)
+  isVisible Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([menuId, sortOrder])
+}
+
+model MediaFolder {
+  id        String        @id @default(uuid())
+  parentId  String?
+  parent    MediaFolder?  @relation("FolderTree", fields: [parentId], references: [id])
+  children  MediaFolder[] @relation("FolderTree")
+  name      String
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  assets    MediaAsset[]
+}
+
+model MediaAsset {
+  id           String      @id @default(uuid())
+  folderId     String?
+  folder       MediaFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  filename     String
+  storageKey   String
+  mimeType     String
+  size         Int
+  width        Int?
+  height       Int?
+  alt          String?
+  title        String?
+  status       MediaStatus @default(PROCESSING)
+  variants     Json?
+  uploadedById String?
+  uploadedBy   User?       @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  deletedAt    DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  seoMetas SeoMeta[]
+
+  @@index([folderId])
+  @@index([status])
+}
+
+model Form {
+  id             String           @id @default(uuid())
+  slug           String           @unique
+  name           String
+  successMessage String?
+  notifyEmail    String?
+  isActive       Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  fields         FormField[]
+  submissions    FormSubmission[]
+}
+
+model FormField {
+  id         String   @id @default(uuid())
+  formId     String
+  form       Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  key        String
+  label      String
+  fieldType  String
+  options    Json?
+  validation Json?
+  sortOrder  Int      @default(0)
+  isRequired Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([formId, key])
+  @@index([formId, sortOrder])
+}
+
+model FormSubmission {
+  id        String   @id @default(uuid())
+  formId    String
+  form      Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  payload   Json
+  meta      Json?
+  status    String   @default("new")
+  createdAt DateTime @default(now())
+
+  @@index([formId, createdAt])
+}
+
+model Setting {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  group     String
+  value     Json
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@index([group])
+}
+
+model Redirect {
+  id        String       @id @default(uuid())
+  fromPath  String       @unique
+  toPath    String
+  type      RedirectType @default(PERMANENT)
+  isActive  Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+model SeoMeta {
+  id              String   @id @default(uuid())
+  /// `page` | `entry` | `global` — for global use entityId = ""
+  entityType      String
+  entityId        String   @default("")
+  metaTitle       String?
+  metaDescription String?
+  ogImageId       String?
+  ogImage         MediaAsset? @relation(fields: [ogImageId], references: [id], onDelete: SetNull)
+  canonicalUrl    String?
+  noindex         Boolean  @default(false)
+  extra           Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([entityType, entityId])
+}
+
+model Revision {
+  id         String   @id @default(uuid())
+  entityType String
+  entityId   String
+  snapshot   Json
+  label      String?
+  createdById String?
+  createdBy  User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  diff       Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId])
+}
