@@ -1,0 +1,167 @@
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { api } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Select } from '@/components/ui/select';
+
+type SeoMeta = {
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  canonicalUrl?: string | null;
+  noindex?: boolean;
+};
+
+type Redirect = {
+  id: string;
+  fromPath: string;
+  toPath: string;
+  type: 'PERMANENT' | 'TEMPORARY';
+  isActive: boolean;
+};
+
+export function SeoPage() {
+  const qc = useQueryClient();
+  const { data: global } = useQuery({
+    queryKey: ['seo-global'],
+    queryFn: () => api<SeoMeta | null>('/admin/seo/global'),
+  });
+  const { data: redirects } = useQuery({
+    queryKey: ['redirects'],
+    queryFn: () => api<Redirect[]>('/admin/redirects'),
+  });
+
+  const [metaTitle, setMetaTitle] = useState('');
+  const [metaDescription, setMetaDescription] = useState('');
+  const [canonicalUrl, setCanonicalUrl] = useState('');
+  const [noindex, setNoindex] = useState(false);
+  const [fromPath, setFromPath] = useState('');
+  const [toPath, setToPath] = useState('');
+  const [type, setType] = useState<'PERMANENT' | 'TEMPORARY'>('PERMANENT');
+
+  useEffect(() => {
+    if (!global) return;
+    setMetaTitle(global.metaTitle ?? '');
+    setMetaDescription(global.metaDescription ?? '');
+    setCanonicalUrl(global.canonicalUrl ?? '');
+    setNoindex(!!global.noindex);
+  }, [global]);
+
+  const saveGlobal = useMutation({
+    mutationFn: () =>
+      api('/admin/seo/global', {
+        method: 'PATCH',
+        body: JSON.stringify({ metaTitle, metaDescription, canonicalUrl, noindex }),
+      }),
+    onSuccess: () => {
+      toast.success('Global SEO saved');
+      qc.invalidateQueries({ queryKey: ['seo-global'] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const createRedirect = useMutation({
+    mutationFn: () =>
+      api('/admin/redirects', {
+        method: 'POST',
+        body: JSON.stringify({ fromPath, toPath, type }),
+      }),
+    onSuccess: () => {
+      toast.success('Redirect created');
+      setFromPath('');
+      setToPath('');
+      qc.invalidateQueries({ queryKey: ['redirects'] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const removeRedirect = useMutation({
+    mutationFn: (id: string) => api(`/admin/redirects/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['redirects'] }),
+  });
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">SEO</h1>
+        <p className="mt-1 text-sm text-[var(--color-muted-foreground)]">
+          Global defaults and redirects
+        </p>
+      </div>
+
+      <Card>
+        <CardHeader className="flex-row items-center justify-between space-y-0">
+          <CardTitle>Global meta</CardTitle>
+          <Button size="sm" onClick={() => saveGlobal.mutate()} disabled={saveGlobal.isPending}>
+            Save
+          </Button>
+        </CardHeader>
+        <CardContent className="grid gap-3 md:grid-cols-2">
+          <div className="space-y-1.5 md:col-span-2">
+            <Label>Meta title</Label>
+            <Input value={metaTitle} onChange={(e) => setMetaTitle(e.target.value)} />
+          </div>
+          <div className="space-y-1.5 md:col-span-2">
+            <Label>Meta description</Label>
+            <Textarea value={metaDescription} onChange={(e) => setMetaDescription(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Canonical URL</Label>
+            <Input value={canonicalUrl} onChange={(e) => setCanonicalUrl(e.target.value)} />
+          </div>
+          <label className="flex items-center gap-2 self-end text-sm">
+            <input type="checkbox" checked={noindex} onChange={(e) => setNoindex(e.target.checked)} />
+            noindex site-wide default
+          </label>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Redirects</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 md:grid-cols-4">
+            <Input placeholder="/old" value={fromPath} onChange={(e) => setFromPath(e.target.value)} />
+            <Input placeholder="/new" value={toPath} onChange={(e) => setToPath(e.target.value)} />
+            <Select value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+              <option value="PERMANENT">301</option>
+              <option value="TEMPORARY">302</option>
+            </Select>
+            <Button onClick={() => createRedirect.mutate()} disabled={createRedirect.isPending}>
+              Add
+            </Button>
+          </div>
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-[var(--color-border)] text-[var(--color-muted-foreground)]">
+                <th className="px-2 py-2">From</th>
+                <th className="px-2 py-2">To</th>
+                <th className="px-2 py-2">Type</th>
+                <th className="px-2 py-2" />
+              </tr>
+            </thead>
+            <tbody>
+              {(redirects ?? []).map((r) => (
+                <tr key={r.id} className="border-b border-[var(--color-border)]/70">
+                  <td className="px-2 py-3 font-mono text-xs">{r.fromPath}</td>
+                  <td className="px-2 py-3 font-mono text-xs">{r.toPath}</td>
+                  <td className="px-2 py-3">{r.type === 'PERMANENT' ? '301' : '302'}</td>
+                  <td className="px-2 py-3 text-right">
+                    <Button variant="ghost" size="sm" onClick={() => removeRedirect.mutate(r.id)}>
+                      Delete
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
