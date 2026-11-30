@@ -33,8 +33,35 @@ export class PublicController {
     return status.toLowerCase();
   }
 
+  private mediaPublicUrl(storageKey: string) {
+    const apiBase = (process.env.API_PUBLIC_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+    const root = process.env.MEDIA_PUBLIC_BASE ?? `${apiBase}/uploads`;
+    return `${root.replace(/\/$/, '')}/${storageKey}`;
+  }
+
+  private async resolveMedia(id?: string | null) {
+    if (!id) return null;
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: { id, deletedAt: null },
+    });
+    if (!asset) return null;
+    return {
+      id: asset.id,
+      url: this.mediaPublicUrl(asset.storageKey),
+      alt: asset.alt,
+      mimeType: asset.mimeType,
+      width: asset.width,
+      height: asset.height,
+    };
+  }
+
   private async pageDto(pageId: string) {
     const page = await this.pages.getById(pageId);
+    const ogImage = await this.resolveMedia(page.seo?.ogImageId);
+    const global = await this.prisma.seoMeta.findUnique({
+      where: { entityType_entityId: { entityType: 'global', entityId: '' } },
+    });
+    const globalExtra = (global?.extra as Record<string, unknown> | null) ?? {};
     return {
       id: page.id,
       title: page.title,
@@ -43,16 +70,20 @@ export class PublicController {
       status: this.mapStatus(page.status),
       publishedAt: page.publishedAt,
       templateKey: page.templateKey,
-      seo: page.seo
-        ? {
-            metaTitle: page.seo.metaTitle,
-            metaDescription: page.seo.metaDescription,
-            ogImageId: page.seo.ogImageId,
-            canonicalUrl: page.seo.canonicalUrl,
-            noindex: page.seo.noindex,
-            extra: page.seo.extra,
-          }
-        : null,
+      seo: {
+        metaTitle: page.seo?.metaTitle ?? global?.metaTitle ?? page.title,
+        metaDescription: page.seo?.metaDescription ?? global?.metaDescription ?? null,
+        ogImageId: page.seo?.ogImageId ?? null,
+        ogImage,
+        canonicalUrl: page.seo?.canonicalUrl ?? null,
+        noindex: page.seo?.noindex ?? global?.noindex ?? false,
+        verification: {
+          googleSiteVerification:
+            (globalExtra.googleSiteVerification as string | undefined) ?? null,
+          yandexVerification: (globalExtra.yandexVerification as string | undefined) ?? null,
+        },
+        extra: page.seo?.extra ?? null,
+      },
       blocks: page.blocks
         .filter((b) => b.isVisible)
         .map((b) => ({

@@ -18,7 +18,10 @@
     "db:generate": "pnpm --filter @universal-cms/api prisma:generate",
     "db:studio": "pnpm --filter @universal-cms/api prisma:studio",
     "dev:admin": "pnpm --filter @universal-cms/admin dev",
-    "build:admin": "pnpm --filter @universal-cms/admin build"
+    "build:admin": "pnpm --filter @universal-cms/admin build",
+    "dev:web-demo": "pnpm --filter @universal-cms/web-demo dev",
+    "build:web-demo": "pnpm --filter @universal-cms/web-demo build",
+    "smoke": "bash scripts/smoke.sh"
   },
   "engines": {
     "node": ">=20"

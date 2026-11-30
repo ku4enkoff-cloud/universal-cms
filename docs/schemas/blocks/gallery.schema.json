@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cms.local/schemas/blocks/gallery.schema.json",
+  "title": "gallery",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items"],
+  "properties": {
+    "heading": { "type": "string", "maxLength": 200 },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["imageId"],
+        "properties": {
+          "imageId": { "type": "string", "format": "uuid" },
+          "alt": { "type": "string", "maxLength": 200 },
+          "caption": { "type": "string", "maxLength": 300 }
+        }
+      }
+    },
+    "layout": { "type": "string", "enum": ["grid", "carousel"], "default": "grid" },
+    "columns": { "type": "integer", "minimum": 2, "maximum": 6, "default": 3 },
+    "anchor": { "type": "string", "maxLength": 64 }
+  }
+}

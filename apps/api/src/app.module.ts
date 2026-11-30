@@ -12,6 +12,7 @@ import { MenusModule } from './modules/menus/menus.module';
 import { PagesModule } from './modules/pages/pages.module';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { PublicModule } from './modules/public/public.module';
+import { SchedulerModule } from './modules/scheduler/scheduler.module';
 import { SeoModule } from './modules/seo/seo.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { UsersModule } from './modules/users/users.module';
@@ -37,6 +38,7 @@ import { UsersModule } from './modules/users/users.module';
     FormsModule,
     SeoModule,
     DashboardModule,
+    SchedulerModule,
     PublicModule,
   ],
   providers: [

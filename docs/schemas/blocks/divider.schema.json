@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cms.local/schemas/blocks/divider.schema.json",
+  "title": "divider",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "style": { "type": "string", "enum": ["line", "dashed", "none"], "default": "line" },
+    "label": { "type": "string", "maxLength": 80 },
+    "anchor": { "type": "string", "maxLength": 64 }
+  }
+}

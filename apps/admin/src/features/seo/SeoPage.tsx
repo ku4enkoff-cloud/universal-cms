@@ -13,7 +13,13 @@ type SeoMeta = {
   metaTitle?: string | null;
   metaDescription?: string | null;
   canonicalUrl?: string | null;
+  ogImageId?: string | null;
   noindex?: boolean;
+  extra?: {
+    googleSiteVerification?: string;
+    yandexVerification?: string;
+    robotsTxt?: string;
+  } | null;
 };
 
 type Redirect = {
@@ -38,7 +44,11 @@ export function SeoPage() {
   const [metaTitle, setMetaTitle] = useState('');
   const [metaDescription, setMetaDescription] = useState('');
   const [canonicalUrl, setCanonicalUrl] = useState('');
+  const [ogImageId, setOgImageId] = useState('');
   const [noindex, setNoindex] = useState(false);
+  const [gsc, setGsc] = useState('');
+  const [yandex, setYandex] = useState('');
+  const [robotsTxt, setRobotsTxt] = useState('');
   const [fromPath, setFromPath] = useState('');
   const [toPath, setToPath] = useState('');
   const [type, setType] = useState<'PERMANENT' | 'TEMPORARY'>('PERMANENT');
@@ -48,14 +58,29 @@ export function SeoPage() {
     setMetaTitle(global.metaTitle ?? '');
     setMetaDescription(global.metaDescription ?? '');
     setCanonicalUrl(global.canonicalUrl ?? '');
+    setOgImageId(global.ogImageId ?? '');
     setNoindex(!!global.noindex);
+    setGsc(global.extra?.googleSiteVerification ?? '');
+    setYandex(global.extra?.yandexVerification ?? '');
+    setRobotsTxt(global.extra?.robotsTxt ?? '');
   }, [global]);
 
   const saveGlobal = useMutation({
     mutationFn: () =>
       api('/admin/seo/global', {
         method: 'PATCH',
-        body: JSON.stringify({ metaTitle, metaDescription, canonicalUrl, noindex }),
+        body: JSON.stringify({
+          metaTitle,
+          metaDescription,
+          canonicalUrl,
+          ogImageId: ogImageId || null,
+          noindex,
+          extra: {
+            googleSiteVerification: gsc || undefined,
+            yandexVerification: yandex || undefined,
+            robotsTxt: robotsTxt || undefined,
+          },
+        }),
       }),
     onSuccess: () => {
       toast.success('Global SEO saved');
@@ -86,16 +111,30 @@ export function SeoPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">SEO</h1>
-        <p className="mt-1 text-sm text-[var(--color-muted-foreground)]">
-          Global defaults and redirects
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">SEO</h1>
+          <p className="mt-1 text-sm text-[var(--color-muted-foreground)]">
+            Global defaults, verification, robots, redirects
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" asChild>
+            <a href="/api/v1/seo/robots.txt" target="_blank" rel="noreferrer">
+              robots.txt
+            </a>
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <a href="/api/v1/seo/sitemap.xml" target="_blank" rel="noreferrer">
+              sitemap.xml
+            </a>
+          </Button>
+        </div>
       </div>
 
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle>Global meta</CardTitle>
+          <CardTitle>Global meta & OG</CardTitle>
           <Button size="sm" onClick={() => saveGlobal.mutate()} disabled={saveGlobal.isPending}>
             Save
           </Button>
@@ -113,6 +152,31 @@ export function SeoPage() {
             <Label>Canonical URL</Label>
             <Input value={canonicalUrl} onChange={(e) => setCanonicalUrl(e.target.value)} />
           </div>
+          <div className="space-y-1.5">
+            <Label>OG image ID</Label>
+            <Input
+              value={ogImageId}
+              onChange={(e) => setOgImageId(e.target.value)}
+              placeholder="media uuid"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Google Search Console verification</Label>
+            <Input value={gsc} onChange={(e) => setGsc(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Yandex verification</Label>
+            <Input value={yandex} onChange={(e) => setYandex(e.target.value)} />
+          </div>
+          <div className="space-y-1.5 md:col-span-2">
+            <Label>Custom robots.txt (optional)</Label>
+            <Textarea
+              className="font-mono text-xs"
+              value={robotsTxt}
+              onChange={(e) => setRobotsTxt(e.target.value)}
+              placeholder={'User-agent: *\nAllow: /'}
+            />
+          </div>
           <label className="flex items-center gap-2 self-end text-sm">
             <input type="checkbox" checked={noindex} onChange={(e) => setNoindex(e.target.checked)} />
             noindex site-wide default
@@ -122,7 +186,7 @@ export function SeoPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Redirects</CardTitle>
+          <CardTitle>Redirects (301 / 302)</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-3 md:grid-cols-4">

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cms.local/schemas/blocks/cta.schema.json",
+  "title": "cta",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["heading", "buttonLabel", "buttonHref"],
+  "properties": {
+    "heading": { "type": "string", "maxLength": 200 },
+    "text": { "type": "string", "maxLength": 500 },
+    "buttonLabel": { "type": "string", "maxLength": 80 },
+    "buttonHref": { "type": "string", "maxLength": 500 },
+    "variant": {
+      "type": "string",
+      "enum": ["primary", "secondary", "outline"],
+      "default": "primary"
+    },
+    "backgroundImageId": { "type": ["string", "null"], "format": "uuid" },
+    "anchor": { "type": "string", "maxLength": 64 }
+  }
+}
